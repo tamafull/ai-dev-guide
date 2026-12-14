@@ -1,0 +1,22 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>コードを書く力と、Agent同士で協調する力は別に測る</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head><body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main><div class="eyebrow">2026-12-15 · 開発・実務 / Multi-Agent</div><h1>コードを書く力と、Agent同士で協調する力は別に測る</h1><p class="lead">複数Agentの個々の実装が正しくても、互いの依存関係が成立するとは限りません。Multi-Agentを評価するときは、最終的なIssue成功率だけでなく、Agent間の依存がいつ・どこまで解決したかも測る必要があります。</p><section><h2>依存関係を独立した評価単位にする</h2><p>APIを作るAgent、APIを使うUI Agent、統合テストを書くAgentを並列に動かす場合、各担当のコードが単体で正しくても、引数名・戻り値・イベント・テスト前提が食い違えば全体は動きません。担当別の完了報告だけでは、この種の協調失敗を見つけにくいものです。</p><p>2026年9月公開のAsynCodeBenchは、実リポジトリ由来の19タスクに含まれる52個の有向依存関係を明示し、依存が最終的に満たされた割合（ADPR）と、実行過程のどの段階で満たされたか（DRS）を測ります。論文は、コード生成能力の改善が協調能力の改善へ直結せず、タスク全体の成否だけでは協調の問題を見落とし得ると報告しています。</p></section><section><h2>タスクを「担当」だけでなく「契約」で分ける</h2><pre><code>Task A: API provider
+  provides: POST /orders
+  contract: request.customer_id, response.order_id
+
+Task B: UI consumer
+  requires: POST /orders response.order_id
+  done: displays the created order id
+
+Task C: integration verifier
+  requires: Task A and Task B
+  done: end-to-end test creates an order and reads its id</code></pre><p>CoordinatorはTask Bを完了扱いにする前に、Task Aの契約が確定しているかを確認します。契約が変わったら利用側とテスト側を再検証します。同じファイルを複数Agentへ編集させるより、API schemaやartifactで境界を分ける方が衝突を抑えやすくなります。</p></section><section><h2>小さな依存評価を実装する</h2><p>以下は依存の成立率を計算するPythonの最小例です。Agent実行コードではなく、実行結果を採点する評価側のコードです。</p><pre><code>dependencies = [
+    "ui_reads_order_id",
+    "e2e_uses_contract",
+    "e2e_covers_ui",
+]
+verified = {
+    "ui_reads_order_id": True,
+    "e2e_uses_contract": False,
+    "e2e_covers_ui": True,
+}
+passed = sum(verified.get(key, False) for key in dependencies)
+print(f"dependency pass rate: {passed}/{len(dependencies)} ({passed/len(dependencies):.1%})")</code></pre><p>出力は <code>dependency pass rate: 2/3 (66.7%)</code> です。実運用ではverifiedをAgentの自己申告から作らず、schema検査、型検査、integration testなど独立したverifierから記録します。最終成功率に加えて、依存解決率、解決までの段階、総token、壁時計時間、統合作業時間を比較してください。</p></section><section><h2>結果の限界</h2><p>AsynCodeBenchは19タスク・52依存の研究用ベンチマークで、査読前のプレプリントです。一般的な言語・リポジトリ・Agent frameworkすべてに一般化できる規模ではなく、依存を明示しやすい課題が中心です。設計の妥当性やUXのように正解を機械的に定義しにくい仕事では、人間のレビューも必要です。</p><p>まずSingle-Agentを基準にし、同じ課題で並列構成を比較します。Agent数や個々のコード品質だけでなく、依存解決率・統合時間・総コストが改善したときに分業を採用します。</p></section><section><h2>根拠</h2><p><a href="https://arxiv.org/abs/2609.32662">AsynCodeBench: Benchmarking Collaboration of Asynchronous Multi-Agent Systems in Software Engineering</a>（2026-09-26、査読前）。19タスク、52依存関係。</p></section><footer><a href="../agents.html">エージェント構成</a> · <a href="../learn/multi-agent.html">Multi-Agentを実験する</a> · <a href="../articles.html">最新記事</a></footer></main></body></html>
