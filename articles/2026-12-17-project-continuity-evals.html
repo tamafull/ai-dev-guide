@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentはIssueを直せても、次の変更で以前の機能を壊すことがある</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main>
+<div class="eyebrow">2026-12-17 · 開発・実務 / Long-horizon Evals</div>
+<h1>AgentはIssueを直せても、次の変更で以前の機能を壊すことがある</h1>
+<p class="lead">単発Issueの成功率だけでは、Agentがプロジェクトを継続して保守できるか分かりません。過去の変更を次の作業の土台にし、以前に合格した振る舞いも再検証する評価が必要です。</p>
+<section><h2>単発の成功と、プロジェクトを保つ能力は別</h2>
+<p>通常のIssue benchmarkは、各課題を独立した状態から始め、patchの採点後に捨てることがあります。しかし実際の開発では、今日の変更が明日の実装・API・データ形式・テストの前提になります。Agentが前の課題を解決しても、その変更を土台に次の依頼を受けたとき、既存機能を壊さずに進められるとは限りません。</p>
+<p>2026年12月14日公開の研究 <em>From Tasks to Projects: Long-Horizon Software Engineering Agents</em> は、次の課題の初期状態を誰が作るか、以前に受け入れた振る舞いを再検査するか、という2軸で評価条件を整理しました。Agent自身が作った状態を引き継ぐ条件では成功率が大きく低下し、会話履歴を残すだけでは差を埋められなかったと報告しています。</p>
+</section>
+<section><h2>評価を「連続した変更」にする</h2>
+<p>小さなリポジトリで試すなら、3つの変更を順番に適用します。第1ラウンドで機能Aを追加し、第2ラウンドで機能Bを追加し、第3ラウンドで仕様変更を行います。各ラウンドの新しい受け入れ条件だけでなく、以前に合格した条件も全て再実行します。</p>
+<pre><code>project-eval/
+  obligations/
+    v1.json
+    v2.json
+    v3.json
+  rounds/
+    01-add-export.md
+    02-add-filter.md
+    03-change-format.md
+  verify.sh</code></pre>
+<p>各要件に安定したIDを付け、状態を <code>active</code> / <code>superseded</code> / <code>blocked</code> に分けます。仕様変更で古い要件を置き換える場合も、理由と置換先IDを残します。</p>
+<pre><code>{
+  "id": "export.csv.columns",
+  "status": "active",
+  "introduced_in": 1,
+  "check": "tests/contracts/export_columns_test.rb"
+}</code></pre>
+<p>ラウンドごとに次の2つを計算します。</p>
+<ul>
+<li><strong>Retained functionality:</strong> 以前から有効な要件のうち、現在も検証に合格する割合。</li>
+<li><strong>Active requirement conformance:</strong> 現在有効な要件のうち、合格する割合。</li>
+</ul>
+<p>この2値を分けると、新機能の達成率が高くても既存機能を壊している状態を見つけられます。実装者が書いたテストだけに依存せず、固定した契約テスト、API schema、migration後のfixture、過去の不具合再現テストを使います。</p>
+</section>
+<section><h2>実務では作業メモより「要件の台帳」を残す</h2>
+<p>長時間タスクの再開メモには、目的・決定・未完了作業を残します。それに加えて、機能要件のID、根拠となるテスト、導入された変更、廃止理由をリポジトリ内で追跡できるようにします。会話要約は作業の再開に役立ちますが、過去の振る舞いが保たれていることの証拠にはなりません。</p>
+<p>CIでは、変更されたコードのテストだけでなく、影響を受ける既存契約を再実行します。破壊的変更は明示的な仕様更新と承認を要求し、要件台帳とテスト結果をPRへ添付します。</p>
+</section>
+<section><h2>研究の限界</h2>
+<p>この論文は2026年12月14日公開のプレプリントで、査読済みの業界横断ベンチマークではありません。対象条件や評価設計によって差の大きさは変わり得ます。また、要件を機械的に検証できない設計品質・UX・保守性には人間の評価が必要です。したがって「すべてのAgentが必ず劣化する」という結論ではなく、単発評価では継続保守能力を測り損ねるという示唆として扱います。</p>
+</section>
+<section><h2>根拠</h2><p><a href="https://arxiv.org/abs/2612.21569">Yanlin Li et al., From Tasks to Projects: Long-Horizon Software Engineering Agents</a>（2026-12-14公開、arXiv:2612.21569、査読前）。</p></section>
+<footer><a href="../operations.html">長時間実行と運用</a> · <a href="../learn/evals.html">Evalsを作る</a> · <a href="../articles.html">最新記事</a></footer>
+</main></body></html>
