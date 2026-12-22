@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>テストが通るコードでも、保守しにくさは増えているかもしれない — AI活用ガイド</title><meta name="description" content="長期コーディングAgentの評価では機能成功率だけでなく、不要なコード量や複雑さも測る必要がある。"><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main>
+<div class="eyebrow">2026-12-23 · 開発・コード品質</div>
+<h1>テストが通るコードでも、保守しにくさは増えているかもしれない</h1>
+<p class="lead">Coding Agentの評価を機能テストの合否だけにすると、不要なコード量や制御フローの複雑さを見落とします。成果物の品質を測るには、タスク成功と保守性の指標を並べて追う必要があります。</p>
+<section><h2>機能成功率が同じでも、残るコードの質は違う</h2>
+<p>2026年12月1日公開の査読前研究は、SWE-EVOの42タスク、3モデル、3 seed、6種類のcleanup方針を使い、合計2,268 runを分析しました。機能面のutilityは方針間で70〜76%と狭い範囲に収まった一方、コード量の変化はcleanup方針によって大きく異なり、複雑さや保守性負債にも差が出ました。</p>
+<p>研究では、必要以上のコード量、制御フローの複雑さ、保守性負債をまとめて「code slop」と呼び、静的解析指標の変化として測っています。最終段階で一度だけcleanupする方法は効果が小さく、作業中の定期cleanupは費用がかかりました。変更の兆候を検出して介入するmonitor-triggered policyが、比較した定期方式より低コストで3指標を大きく減らしたと報告しています。</p></section>
+<section><h2>レビューでは、動作と差分の大きさを別々に見る</h2>
+<p>AgentのPRを確認するときは、まずテスト・型検査・静的解析で振る舞いを検証し、その後に変更量と複雑さを確認します。タスクの目的に対して追加ファイル、依存、分岐、抽象化が増えすぎていないかを問い、説明できない変更は削除候補にします。</p>
+<ul><li>変更行数・新規ファイル数がIssueの規模に対して不自然に大きくないか。</li><li>同じ条件を複数箇所で判定していないか、不要なfallbackやretryを増やしていないか。</li><li>既存の責務境界を壊す新しい抽象化や依存を持ち込んでいないか。</li><li>追加したテストが新しい振る舞いを検証し、単に実装へ追従していないか。</li></ul>
+<p>コード量だけで悪いと判断するのではなく、必要な複雑さと不要な複雑さを区別します。大きな機能追加で行数が増えるのは自然ですが、要件と関係しない分岐や重複はレビュー対象です。</p></section>
+<section><h2>cleanupを最後にまとめず、変化を見ながら行う</h2>
+<p>実務では、Agentの全作業を止めて一定間隔で整形させるより、差分が急増したとき、同じロジックが重複したとき、テスト失敗の修正が複雑化したときにcleanupを挟む方が扱いやすい場合があります。cleanupを別taskとして実行し、機能テストと差分比較を再度通すと、整理の名目で振る舞いを壊すリスクを抑えられます。</p>
+<p>簡単な運用ルールとして、Agentに「変更を小さく保つ」「不要な抽象化を追加しない」と伝えるだけで終わらせず、CIで変更量や静的解析の回帰を記録します。閾値はリポジトリごとの通常の変更規模から決め、機械的にPRを拒否するよりレビューの警告として使うのが現実的です。</p></section>
+<section><h2>評価実験を組むなら</h2>
+<ol><li>同じtask fixtureと初期commitを用意し、Agentのモデル・予算・環境を固定する。</li><li>cleanupなし、最後に一度、一定間隔、変化検出時の4条件を複数seedで実行する。</li><li>機能テスト成功率に加え、変更行数、複雑度、重複、依存追加、レビュー修正時間を測る。</li><li>holdout taskでも同じ傾向が出るか確認し、特定課題への過適合を避ける。</li></ol>
+<p>静的解析指標は保守性そのものを完全に表すわけではありません。レビュー時間や将来の変更成功率も併せて測り、指標だけを最適化しないようにします。</p></section>
+<section><h2>研究の限界</h2>
+<p>この研究は査読前であり、42タスクと3モデルを用いた特定のbenchmark条件での結果です。企業内の巨大リポジトリ、異なる言語、別のAgent runtimeでも同じcleanup方針が最適とは限りません。また「code slop」の定義は静的解析による操作化で、読みやすさや設計の妥当性を人間が評価する作業を置き換えません。</p></section>
+<section><h2>根拠</h2><p>Gandhi et al., “Evaluating Code Slop in Long-Horizon Coding Agents,” arXiv:2612.01914, 2026-12-01, <strong>査読前</strong>。<a href="https://arxiv.org/abs/2612.01914">論文</a></p></section>
+<section><h2>関連する実務ガイド</h2><p><a href="../testing-review.html">テストとレビュー</a> · <a href="../operations.html">長時間実行と運用</a> · <a href="../cost-metrics.html">生産性とコスト</a></p></section>
+<footer><a href="../articles.html">最新記事へ戻る</a></footer></main></body></html>
