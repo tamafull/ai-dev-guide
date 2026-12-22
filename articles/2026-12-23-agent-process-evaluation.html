@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentの評価は最終成功率だけでなく、途中の判断と実行履歴まで見る — AI活用ガイド</title><meta name="description" content="LLM Agentの性能はモデルだけでなく実行環境にも左右される。プロセス評価と再現可能な比較の設計を整理する。"><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main>
+<div class="eyebrow">2026-12-23 · 開発・Agent評価</div>
+<h1>Agentの評価は最終成功率だけでなく、途中の判断と実行履歴まで見る</h1>
+<p class="lead">同じ最終スコアでも、Agentがどのように探索し、どこで失敗し、どの支援機構に助けられたかは異なります。モデル比較では、実行環境（harness）を固定した最終結果だけでなく、途中経過と構成条件も記録する必要があります。</p>
+<section><h2>モデルの能力と、Agentを動かす仕組みを分けて評価する</h2>
+<p>Agentの実行結果はモデル単体の能力では決まりません。Tool registry、context manager、memory/state store、実行loop、lifecycle hook、評価器、権限ポリシーなどが組み合わさったharnessが、モデルに何を見せ、何を実行させ、どこで止めるかを決めます。モデルを変えずharnessだけを変更した比較でも結果が変わり得るため、ベンチマーク結果を読むときはモデル名だけでなく、harnessと環境の構成を確認します。</p>
+<p>2026年12月に公開されたsystematic review（査読前）は231研究を整理し、harness全体を変えた比較でタスク成功率の中央値が3.5ポイント上がったと報告しています。これは強いモデルへの変更による中央値12.2ポイントの約30%に相当します。一方、harness変更でモデル順位が変わった研究は53%、harness改善の約55%は実行コスト増を伴いました。効果は一律ではなく、構成と評価条件に依存します。</p></section>
+<section><h2>最終スコアだけでは、失敗の場所を特定できない</h2>
+<p>Microsoft Researchの2026年12月の研究は、数理最適化・アルゴリズム問題・科学的発見に関する24課題で、6モデルと4種類のharnessを組み合わせ、1,728本の実行trajectoryを分析しました。harnessの有効性は課題によって異なり、最終スコアが似ていても探索行動は異なると報告しています。途中の到達点や探索の仕方を記録すると、単なる成功・失敗よりも改善箇所を切り分けやすくなります。</p>
+<p>この研究はdiscovery taskを対象としたもので、一般的なWeb開発や社内業務で同じ効果量が得られると示したものではありません。ただし、最終結果だけでAgentの仕組みを評価しないという測定上の示唆は、開発Agentにも応用できます。</p></section>
+<section><h2>実務では、同じ課題を同じ予算で比較する</h2>
+<p>Agent構成を変更するときは、モデル・課題・入力データ・実行予算・評価器を揃え、harnessだけを変える比較を先に行います。最低限、次の情報をrun単位で保存します。</p>
+<ul><li>モデルIDとバージョン、system prompt、tool schema。</li><li>harnessのcommit、設定、権限、sandbox、context上限。</li><li>入力fixture、環境状態、評価器のversion。</li><li>各tool call、戻り値、失敗、retry、停止理由を含むtrajectory。</li><li>最終成功率に加え、所要時間、token、tool error、介入回数、検証通過率。</li></ul>
+<p>例えば、同じIssue群をsingle-agentとmanager/worker構成で実行し、モデルと総token上限を揃えます。成功率だけでなく、どのテストで失敗したか、重複した作業、統合時の衝突、手動介入、費用を比較すれば、並列化が本当に有効だったかを判断できます。</p></section>
+<section><h2>再現性を確保するための記録例</h2>
+<pre><code>{
+  "run_id": "issue-042-harness-b",
+  "model": "provider/model-version",
+  "harness_commit": "abc1234",
+  "tool_policy": "read-only-plus-test",
+  "budget": {"max_tokens": 50000, "max_steps": 40},
+  "fixture": "issue-042-v2",
+  "evaluator": "contract-tests@3",
+  "result": {
+    "task_success": false,
+    "tests_passed": 18,
+    "tests_total": 21,
+    "tool_errors": 2,
+    "human_interventions": 1
+  }
+}</code></pre>
+<p>これは記録形式の例であり、特定製品の実行可能な設定ファイルではありません。ログには秘密情報や個人データを含めず、tool入力・出力は必要に応じてマスキングします。再現に必要な設定と、保存してはいけない機密データを分けてください。</p></section>
+<section><h2>限界と読み方</h2>
+<p>231研究を集めたレビューは2026年12月22日公開の査読前論文であり、研究間の課題・評価器・予算が異なるため、中央値を個別プロジェクトの期待値として使うべきではありません。Microsoftのプロセス評価も特定のdiscovery taskに限定されます。共通して支持されるのは、Agentの結果をモデル名だけで説明せず、実行環境・予算・評価方法を併記し、途中の挙動を観測する必要性です。</p></section>
+<section><h2>根拠</h2>
+<ul><li>Radwan, Vasilakos, Raza, “Harness-Aware Evaluation of LLM Agents: A Systematic Review of Benchmarks and Protocols,” version 2, posted 2026-12-22, <strong>査読前</strong>。<a href="https://www.preprints.org/manuscript/202609.2140">論文</a></li>
+<li>Wang et al., “A Process-Level Evaluation of LLM Discovery Agents,” Microsoft Research, 2026-12. <a href="https://www.microsoft.com/en-us/research/publication/a-process-level-evaluation-of-llm-discovery-agents/">研究概要</a></li>
+</ul></section>
+<section><h2>関連する実務ガイド</h2><p><a href="../agents.html">Agent構成</a> · <a href="../operations.html">長時間実行と運用</a> · <a href="../cost-metrics.html">生産性とコスト</a> · <a href="../learn/evals.html">Evalsを作る</a></p></section>
+<footer><a href="../articles.html">最新記事へ戻る</a></footer></main></body></html>
