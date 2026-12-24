@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>過去のPRでレビューAgentを試し、指示変更の効果を測れる — AI活用ガイド</title><meta name="description" content="Claude Codeのeval-builderで既存PRを評価fixtureにし、レビュー指示の変更を回帰比較する方法。"><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main>
+<div class="eyebrow">2026-12-14 · 開発・レビュー評価</div>
+<h1>過去のPRでレビューAgentを試し、指示変更の効果を測れる</h1>
+<p class="lead">Claude Codeに追加されたベータ機能 <code>/eval-builder</code> は、過去のPull Requestを使って <code>/code-review</code> の評価ケースを作り、<code>REVIEW.md</code> の変更がレビュー結果へ与える影響を確認できます。レビュー指示を感覚で調整するのではなく、既知の差分で回帰を調べる入口になります。</p>
+<section><h2>何を比較する機能か</h2>
+<p>レビュー用の指示を強めると、見逃しを減らせる一方で、誤検知や重複コメントが増えることがあります。eval-builderは過去のPRを評価材料にし、レビュー指示を変更した前後で結果を比べるための仕組みです。新しいルールを追加したときに、以前検出できていた問題を見失っていないかも確認できます。</p>
+<p>2026年12月14日時点でベータ、対象は有料Claudeプランです。利用可否やコマンドの詳細はClaude Codeの現行バージョンと公式ドキュメントを確認してください。</p></section>
+<section><h2>実務での使い方</h2>
+<ol>
+<li>過去のPRから、実際に指摘すべき欠陥が含まれるものと、問題のない変更を選びます。</li>
+<li>PRの差分、レビュー指摘、最終的な修正を確認し、評価ケースに含めてよい情報を整理します。</li>
+<li>Claude Codeで <code>/eval-builder</code> を起動し、<code>/code-review</code> の評価セットを作ります。</li>
+<li><code>REVIEW.md</code> を変更する前後で同じ評価を実行し、欠陥の検出、誤検知、コメントの重複、実行コストを比較します。</li>
+<li>評価セットに含めていない新しいPRでも試し、過去データへの過適合がないか確認します。</li>
+</ol>
+<p>評価対象は、たとえば認証・権限、SQL・データ整合性、例外処理、性能、ログへの機密情報出力など、チームで実際に問題になった失敗モードに分けます。PRの本文だけでなく、必要な場合は関連ファイルやテストもレビュー対象に含めます。</p></section>
+<section><h2>評価セットを作るときの注意</h2>
+<p>過去のPRは便利ですが、修正後の差分やレビューコメントがそのまま答えを漏らすことがあります。評価ケースの作成時に正解ラベルを確認し、モデルへ見せる入力と採点用の情報を分離してください。類似PRが学習・調整用とholdout用の両方へ入らないように分割します。</p>
+<p>検出率だけでなく、誤検知率、重大度別の再現率、重複コメント、レビュー時間、token使用量を記録します。指摘が増えたことを品質向上と同一視せず、人間が採用した指摘と、マージ後に見つかった欠陥も追います。</p></section>
+<section><h2>限界</h2>
+<p>この機能はレビューAgentの評価ケース作成を補助するもので、評価セットの正しさや実際の欠陥検出能力を保証するものではありません。過去PRに含まれる欠陥の偏り、修正履歴からの情報漏れ、リポジトリや言語の違いに注意が必要です。重要な変更は静的解析・契約テスト・人間レビューを維持します。</p></section>
+<section><h2>根拠</h2>
+<p>Anthropic Claude Code changelog（2026年12月14日）に、paid Claude plansでのbeta機能として <code>/eval-builder</code> が追加され、過去PRで <code>/code-review</code> を評価し <code>REVIEW.md</code> の変更効果を見る用途が記載されています。</p>
+<p><a href="https://code.claude.com/docs/en/changelog">Claude Code changelog</a></p></section>
+<section><h2>関連する実務ガイド</h2><p><a href="../testing-review.html">テストとレビュー</a> · <a href="../security.html">セキュリティ</a> · <a href="../learn/evals.html">Evalsを作る</a></p></section>
+<footer><a href="../articles.html">最新記事へ戻る</a></footer></main></body></html>
