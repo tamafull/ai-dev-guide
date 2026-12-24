@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AIの音や音声も、会話から既存プロジェクトへ追加できる — AI活用ガイド</title><meta name="description" content="ChatGPTとCodexで始まった音響生成機能の用途、提供条件、APIとの違いを整理する。"><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main>
+<div class="eyebrow">2026-12-23 · 普段使い・制作</div>
+<h1>AIの音や音声も、会話から既存プロジェクトへ追加できる</h1>
+<p class="lead">ChatGPTとCodexで、テキストの指示から効果音、環境音、インストゥルメンタル、音声を生成し、既存の制作物へ重ねられる機能が始まりました。動画やゲームの仮素材、画面遷移に合わせた効果音、短いナレーション案を、制作中のプロジェクトの文脈を保ったまま試せます。</p>
+<section><h2>何を作れるか</h2>
+<p>たとえば「この短いアニメーションに、背景を通して小雨の環境音を敷き、ドアが開く瞬間に小さな軋み音を入れて」と頼めます。Codexではコードやアセットを扱う制作作業と合わせ、ChatGPT Workでは既存プロジェクトの素材追加や新規制作の一部として利用できます。</p>
+<p>用途は完成音源の一発生成に限りません。仮のUI効果音、ゲームの環境音、動画の雰囲気づくり、説明動画の仮ナレーションなど、まず候補を作ってタイミングや音量を人が調整する工程に向いています。</p></section>
+<section><h2>利用条件と制約</h2>
+<p>OpenAIの2026年12月23日付リリースノートでは、ChatGPTとCodexのWeb・デスクトップで、有料ChatGPTプラン向けに段階的に世界展開するとされています。ChatGPT内では高い推論設定が必要です。現時点でこの機能はAPIから利用できるものではありません。</p>
+<p>したがって、同じ生成機能を自作アプリやCIへ直接組み込みたい場合、ChatGPT/Codex上のUI機能がそのままAPIとして使えるとは考えないでください。API提供の有無は別に確認し、制作物へ採用する前にライセンス、利用条件、音声の権利関係、公開先の規約を確認します。</p></section>
+<section><h2>試すときの依頼例</h2>
+<pre><code>既存の短い紹介動画に音を追加してください。
+- 背景: 控えめな室内の空調音を全編に敷く
+- 画面切替: 切替の直前に短い柔らかなwhoosh
+- 完了音: 最後に控えめな2音のチャイム
+- 会話やナレーションがある場合は音を邪魔しない音量にする
+- 元の映像・音声は上書きせず、追加トラックとして作る
+- 変更した箇所と、確認が必要な箇所を報告する</code></pre>
+<p>最初から細かな音響用語を指定するより、場面、長さ、雰囲気、音を置くタイミング、既存素材を保持する条件を伝えます。生成後はヘッドホンと実際の再生環境の両方で確認し、音割れ、音量差、ループ境界、台詞との重なりを調整します。</p></section>
+<section><h2>従来の音声生成APIと混同しない</h2>
+<p>今回の発表はChatGPT/Codexのプロジェクト内機能です。APIが提供されていないため、アプリケーションの自動処理や大量生成の基盤として利用できるとは限りません。自動化が必要なら、利用可能な音声・音楽APIの仕様と利用条件を個別に確認し、UI機能に依存した手順を本番パイプラインへ持ち込まない設計にします。</p></section>
+<section><h2>根拠と限界</h2>
+<p>根拠はOpenAIの2026年12月23日付ChatGPT release notesです。提供は段階的で、アカウント・地域・クライアントによって表示時期が異なる可能性があります。生成品質、編集可能な形式、出力尺などの詳細仕様はリリースノートだけでは網羅されていないため、実際の画面で確認してください。</p>
+<p><a href="https://help.openai.com/en/articles/6825453-chatgpt-release-notes">OpenAI — ChatGPT release notes（2026-12-23）</a></p></section>
+<section><h2>関連するガイド</h2><p><a href="../everyday.html">普段使い</a> · <a href="../everyday/making-things.html">文書・スライド・制作物を作る</a> · <a href="../everyday/multimodal.html">音声と画像を扱う</a></p></section>
+<footer><a href="../articles.html">最新記事へ戻る</a></footer></main></body></html>
