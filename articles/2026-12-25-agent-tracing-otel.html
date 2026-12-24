@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentの失敗をTool単位で追うには、traceへ設定とerror typeを残す — AI活用ガイド</title><meta name="description" content="Claude CodeのOpenTelemetry更新を例に、Agent実行の可観測性とsystem promptログの扱いを整理する。"><link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header><main>
+<div class="eyebrow">2026-12-25 · 開発・可観測性</div>
+<h1>Agentの失敗をTool単位で追うには、traceへ設定とerror typeを残す</h1>
+<p class="lead">Agentの実行ログは、最終応答だけでは原因を追えません。モデルへのrequest設定、Tool名、失敗種別、実行状態をtraceへ結び付けると、モデルの問題、Toolの失敗、権限拒否、環境エラーを切り分けやすくなります。</p>
+<section><h2>何を記録すると原因を追いやすいか</h2>
+<p>AnthropicはClaude Codeの2026年12月11日更新で、OpenTelemetry spanへ <code>error.type</code>、request settings、Tool名を追加しました。失敗したturnはstatusがerrorになるため、成功したturnだけを数えるdashboardではなく、失敗数・失敗種別を使ったalertを作れます。</p>
+<p>同じ更新では、system promptや追加promptをspanへ含める <code>OTEL_LOG_SYSTEM_PROMPTS</code> も追加されましたが、既定では無効です。prompt本文には秘密、顧客情報、内部指示が含まれ得るため、通常のメトリクスやtrace属性と同じ扱いで常時保存しないでください。</p></section>
+<section><h2>実務でのtrace設計</h2>
+<p>Agentの一つのtaskにtrace IDを割り当て、各model call、Tool call、検証、retryをspanとして親子関係で記録します。最低限、次の属性を揃えると調査が容易になります。</p>
+<ul>
+<li>task ID、session ID、repository / environment識別子。</li>
+<li>model ID、request settings、prompt・tool schemaのversion。</li>
+<li>Tool名、呼び出し時間、結果status、retry回数。</li>
+<li>error type、失敗したstage、停止理由。</li>
+<li>人間承認・拒否、権限policy、sandbox設定。</li>
+</ul>
+<p>Toolの引数や戻り値を丸ごと保存するのではなく、必要な識別子と構造化された失敗情報を中心にします。機密データを含むpayloadはマスキングし、trace IDからアクセス制御された詳細ログへ必要時だけ辿れる構成が安全です。</p></section>
+<section><h2>アラートと調査の例</h2>
+<p>たとえば、Tool名ごとのerror rate、model callのtimeout、permission denied、retry上限到達、taskの異常終了を別々に集計します。失敗したturnをstatus=errorとして扱い、一定時間のerror rateが閾値を超えたら通知することで、Agentが「完了」と返したかどうかに依存しない監視ができます。</p>
+<pre><code>trace attributes:
+  task.id: "task-2026-042"
+  agent.model: "provider/model-version"
+  tool.name: "run_tests"
+  error.type: "timeout"
+  task.stage: "verification"
+  retry.count: 2
+  approval.state: "not_required"</code></pre>
+<p>上記は設計例であり、特定SDKの実行可能な設定ではありません。属性名は採用するOpenTelemetry semantic conventionsや実装に合わせて定義し、秘密情報を属性値へ入れないようにします。</p></section>
+<section><h2>system promptをtraceへ含める場合</h2>
+<p>prompt本文の記録は障害調査に役立つ場合がありますが、情報漏えい時の影響も大きくなります。必要な場合だけ限定環境で有効にし、保存期間、閲覧権限、暗号化、PII・credentialの除外、監査ログを先に決めます。多くの運用ではprompt全文ではなく、prompt version、hash、適用されたpolicy IDで再現性を確保できます。</p></section>
+<section><h2>限界</h2>
+<p>この更新はClaude CodeのOpenTelemetry出力に関する製品変更であり、全Agent frameworkで同じ属性が自動的に取得できることを意味しません。各Tool実装が適切なspanを出すか、非同期処理のtrace contextが引き継がれるか、外部APIの失敗が分類されるかを自分の環境で検証してください。</p></section>
+<section><h2>根拠</h2>
+<p>Anthropic Claude Code changelog（2026年12月11日）では、OpenTelemetry spanへの <code>error.type</code>、request settings、Tool名の追加と、system prompt記録のopt-in設定が案内されています。</p>
+<p><a href="https://code.claude.com/docs/en/changelog">Claude Code changelog</a></p></section>
+<section><h2>関連する実務ガイド</h2><p><a href="../operations.html">長時間実行と運用</a> · <a href="../security.html">セキュリティ</a> · <a href="../cost-metrics.html">生産性とコスト</a></p></section>
+<footer><a href="../articles.html">最新記事へ戻る</a></footer></main></body></html>
