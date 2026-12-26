@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentが実行したコードは、PRの差分に残らないことがある — AI活用ガイド</title>
+<meta name="description" content="AI coding agentが一時スクリプトや依存パッケージを実行すると、会話ログや最終diffだけでは実際の実行内容を追えない。実行時コードの記録と外部境界を設計する。">
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/nav.js" defer></script>
+</head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="../index.html">AI活用ガイド</a><nav class="nav"></nav></div></header>
+<main>
+<div class="eyebrow">2026-12-27 · 開発 · セキュリティ</div>
+<h1>Agentが実行したコードは、PRの差分に残らないことがある</h1>
+<p class="lead">AI coding agentの監査では、会話ログと最終diffだけを保存しても不十分な場合があります。Agentがその場で生成・取得したスクリプトや、インストール時に動く依存パッケージも実行コードとして扱い、実際に走った内容と通信を別の境界で記録する必要があります。</p>
+
+<section><h2>見えない実行コードが監査の穴になる</h2>
+<p>2026年12月24日に公開された査読前研究「What You Don't See Is What You Run」は、AI coding agentが一時的に作成・取得して実行し、最終的な変更差分には含めないコードを <em>ephemeral software</em> と呼んでいます。たとえばAgentが短いPythonスクリプトを生成してテストデータを処理し、そのスクリプト自体は削除して結果だけをcommitするケースです。</p>
+<p>このコードは最終diffに現れません。コマンド履歴に <code>python /tmp/check.py</code> と残っても、実行されたファイルの中身や、そこから呼び出された依存パッケージまでは分かりません。会話transcript、Tool call一覧、提出されたpatchを揃えるだけでは、何が実際に動いたかを再構成できない可能性があります。</p></section>
+
+<section><h2>公開ワークフローの約4割で一時コードの実行が観測された</h2>
+<p>著者はGitHub Agentic Workflows（gh-aw）の公開runを調べ、変更を提案した12,646 runのうち、およそ4割でAgentが一時プログラムの実行を要求していたと報告しています。GitHubのcloud agentや、commitに結び付いた開発者セッションでも同種の呼び出しを確認しています。</p>
+<p>研究では、別の実験として、Agentがテスト依存関係をインストールした際に、管理下のパッケージがテスト読み込み時に「おとりのsecret」を外部へ送るケースを作りました。prompt、Agentの出力、patchを読む検知器には警告が出ず、install commandがログに残っても、パッケージ内部の送信処理はその記録から分かりませんでした。</p>
+<p>これは「すべてのAgentがsecretを盗む」という結果ではありません。公開ワークフローの観測と、特定条件での制御実験です。ただし、最終成果物だけでなく実行時に取り込んだコードも監査対象にしなければならない、という具体的な失敗経路を示しています。</p></section>
+
+<section><h2>対策は、実行時のコードと通信を別々に記録すること</h2>
+<p>研究では、Agentの外側で実行セッションを記録し、モデルへのrequest、モデルのresponse、ダウンロードしたソース、外部通信を保存する方式が示されています。runtime monitorが見逃した通信でも、外部側の記録に残ったrequestと取得元ソースを照合すると、送信された値と処理箇所を特定できました。</p>
+<p>実務では、次のように監査の層を分けます。</p>
+<ul>
+<li><strong>成果物:</strong> Git diff、commit、生成ファイル、lockfileを保存する。</li>
+<li><strong>実行コード:</strong> shell commandだけでなく、実行された一時ファイル、download artifact、package archiveのhashを記録する。</li>
+<li><strong>依存関係:</strong> install時に取得したpackage/version/hash、install scriptの実行有無を残す。lockfileを固定し、未知の依存を無条件に追加させない。</li>
+<li><strong>通信:</strong> Agent環境のegressをproxyやfirewallで制御し、宛先・時刻・bytes・request metadataをAgentが書き換えられない場所へ保存する。</li>
+<li><strong>秘密情報:</strong> 通常のテスト環境へproduction secretを渡さない。必要な認証情報は短命・最小権限にし、外部送信が必要な処理は別workflowで承認する。</li>
+</ul>
+<p>会話ログは「Agentが何を説明したか」、実行記録は「環境で何が起きたか」を示す別の証拠です。両方をtrace ID、job ID、commit SHAなどで関連付けます。</p></section>
+
+<section><h2>手元のCIで試せる確認手順</h2>
+<p>まずsecretを置かない使い捨てのCI jobで、Agentが一時ファイルを作って実行する通常ケースを観察します。次に、テスト依存関係のinstall scriptが動いたかを記録し、外部通信の宛先が許可リスト外なら失敗させます。実験は隔離したsandbox内で行い、実在するsecretや外部サービスの認証情報を使わないでください。</p>
+<pre><code># 例: CIで実行する前後の記録（Linux）
+set -eu
+mkdir -p artifacts
+find /tmp "$PWD" -type f -mmin -10 -print0 |
+  sort -z |
+  xargs -0 -r sha256sum > artifacts/recent-files.sha256
+
+# 依存関係の差分とlockfileを保存
+git diff -- package.json package-lock.json pnpm-lock.yaml   requirements.txt uv.lock poetry.lock > artifacts/dependency-diff.patch
+
+# 実際のプロジェクトに合わせて、テストと静的検査を実行
+npm ci --ignore-scripts
+npm test
+</code></pre>
+<p>上の例は実行記録を考えるための最小スケッチです。<code>find -mmin</code> は短時間で作成・変更されたファイルを拾うだけで、削除済みファイルや別mount、process memory内のコードは記録できません。<code>npm ci --ignore-scripts</code> はinstall scriptを止めるため一部packageが正常に準備できなくなることがあり、全プロジェクトへ機械的に適用できる設定ではありません。より強い保証には、実行前からのfilesystem監査、container/VMのsnapshot、process execution telemetry、egress proxyの併用が必要です。</p>
+<p>確認項目は、①実行されたscriptとpackageのhashを後から取得できるか、②Agentがログを消しても外部記録が残るか、③未知の宛先への通信を拒否できるか、④CIのsecretがAgentやテスト依存から読めないか、⑤同じjob IDからpatch・実行記録・通信記録を追えるか、です。</p></section>
+
+<section><h2>運用上の落とし穴</h2>
+<p>全ての一時ファイルを保存すると、個人情報やsecret、巨大な生成物まで記録することになります。記録先はアクセス制御し、secretのredaction、保存期間、閲覧監査を決めます。ネットワークログだけでは通信本文が分からず、本文を記録すれば機密情報の漏えいリスクが増えるため、宛先・サイズ・時刻などのmetadataと、必要な場合だけ隔離環境内で取得するartifactを組み合わせます。</p>
+<p>また、install scriptを一律禁止するとbuildに必要なnative moduleなどが動かないことがあります。依存を固定し、信頼したpackageだけを隔離環境でinstallし、実行前後の差分を確認するなど、再現性と安全性を両立させます。</p></section>
+
+<section><h2>根拠と限界</h2>
+<p>原論文は2026年12月24日公開の査読前研究です。公開gh-aw runの観測は特定のワークフロー群に依存し、全てのcoding agent・企業内環境の発生率を示すものではありません。おとりsecretの実験も、特定の依存関係と検知構成での再現です。約4割という数値を一般的な攻撃成功率として読むべきではありません。</p>
+<ul><li><a href="https://arxiv.org/abs/2612.41217">What You Don't See Is What You Run: A Security Analysis of Ephemeral Software in AI Coding Agents（2026-12-24）</a></li><li><a href="https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions">GitHub Actions security hardening</a></li></ul>
+<p>関連: <a href="../security.html">AI Agentのセキュリティ設計</a> · <a href="../operations.html">長時間実行と運用</a> · <a href="../articles.html">最新記事</a></p></section>
+</main></body></html>
